@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances
+        run: sudo apt-get update && sudo apt-get install -y libmbedtls-dev cmake python3-cryptography
+      - name: Build (bibliothèque, simulateur, tests, contrôle des ports STM32)
+        run: cmake -S . -B build && cmake --build build
+      - name: Tests unitaires
+        run: ./build/link_tests
+      - name: Interopérabilité (client Python indépendant)
+        run: |
+          ./build/link_host_device --storage /tmp/ci.bin --factory-reset &
+          sleep 1
+          python3 tools/linkctl.py --tcp 127.0.0.1:5000 info
+          python3 tools/linkctl.py --tcp 127.0.0.1:5000 setpwd ci-secret
+          python3 tools/linkctl.py --tcp 127.0.0.1:5000 --password ci-secret call SETLED ON
+          kill %1
